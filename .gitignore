@@ -8,3 +8,9 @@ docs/
 
 # moon runtime cache
 .moon/cache/
+
+# iOS app (Xcode project is generated from project.yml)
+apps/ios/*.xcodeproj/
+apps/ios/build/
+apps/ios/Payload/
+apps/ios/*.ipa
