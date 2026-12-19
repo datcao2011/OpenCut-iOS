@@ -1,0 +1,33 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: 'unknown'
+layer: 'application'
+
+# The Xcode project is generated from project.yml via XcodeGen and is not committed.
+# These tasks need macOS + Xcode, so they never run in `moon ci`.
+
+tasks:
+  generate:
+    command: 'xcodegen generate'
+    options:
+      runInCI: false
+      cache: false
+
+  build:
+    command: |
+      xcodegen generate &&
+      xcodebuild \
+        -project OpenCut.xcodeproj \
+        -scheme OpenCut \
+        -configuration Release \
+        -sdk iphoneos \
+        -derivedDataPath build \
+        CODE_SIGNING_ALLOWED=NO \
+        CODE_SIGN_IDENTITY="" \
+        build
+    inputs:
+      - 'OpenCut/**/*'
+      - 'project.yml'
+    options:
+      runInCI: false
+      cache: false

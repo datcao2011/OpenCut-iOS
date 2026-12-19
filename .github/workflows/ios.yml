@@ -1,0 +1,69 @@
+name: iOS
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "*.md"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "*.md"
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build unsigned iOS app
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: apps/ios
+        run: xcodegen generate
+
+      # Unsigned build: no certificates or provisioning profiles required.
+      # The artifacts cannot be installed on a device as-is; sideload tools
+      # (AltStore, Sideloadly, ...) re-sign them on install.
+      - name: Build (unsigned)
+        working-directory: apps/ios
+        run: |
+          xcodebuild \
+            -project OpenCut.xcodeproj \
+            -scheme OpenCut \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            build
+
+      - name: Package unsigned .ipa
+        working-directory: apps/ios
+        run: |
+          app="build/Build/Products/Release-iphoneos/OpenCut.app"
+          test -d "$app" || { echo "OpenCut.app not found at $app" >&2; exit 1; }
+          rm -rf Payload OpenCut-iOS-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          ditto -c -k --keepParent Payload OpenCut-iOS-unsigned.ipa
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenCut-iOS-unsigned
+          path: |
+            apps/ios/OpenCut-iOS-unsigned.ipa
+            apps/ios/build/Build/Products/Release-iphoneos/OpenCut.app
+          if-no-files-found: error
+          retention-days: 14
